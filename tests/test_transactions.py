@@ -39,6 +39,28 @@ def test_get_transactions(client):
     assert len(response.json()) == 1
     assert response.json()[0]["title"] == "Lunch"
 
+def test_get_transaction(client):
+    create_response = client.post(
+            "/transactions/",
+            json={
+                "title": "Monthly Salary",
+                "amount": 4300,
+                "transaction_type": "income",
+                "category": "Salary",
+                "transaction_date": "2026-11-30"
+            }
+        )
+
+    transaction_id = create_response.json()["id"]
+
+    response = client.get(
+        f"/transactions/{transaction_id}"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["id"] == transaction_id
+    assert response.json()["title"] == "Monthly Salary"
+
 
 def test_invalid_transaction_amount(client):
     response = client.post(
@@ -110,6 +132,12 @@ def test_delete_transaction(client):
 
     assert get_response.status_code == 404
 
+def test_delete_missing_transaction(client):
+    response = client.delete(f"/transactions/-1")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Transaction not found"
+
 
 def test_get_missing_transaction(client):
     response = client.get("/transactions/9999")
@@ -130,3 +158,22 @@ def test_update_missing_transaction(client):
     )
 
     assert response.status_code == 404
+
+
+def test_home_endpoint(client):
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "message": "Welcome to WJ Personal Finance Tracker API",
+        "status": "running"
+    }
+
+
+def test_health_endpoint(client):
+    response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "healthy"
+    }

@@ -41,7 +41,7 @@ def get_transaction(
     return transactions
 
 @router.get("/{transaction_id}", response_model=TransactionResponse)
-def get_transaction(
+def get_transactions(
     transaction_id: int,
     db: Session = Depends(get_db)
 ):
