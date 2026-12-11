@@ -2,11 +2,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models.transaction import Transaction
 from app.schemas.transaction import (
     TransactionCreate,
     TransactionResponse
 )
+from app.services import transaction_service
 
 router = APIRouter(
     prefix="/transactions",
@@ -19,42 +19,29 @@ def create_transaction(
     transaction: TransactionCreate,
     db: Session = Depends(get_db)
 ):
-    new_transaction = Transaction(
-        title=transaction.title,
-        amount=transaction.amount,
-        transaction_type=transaction.transaction_type,
-        category=transaction.category,
-        transaction_date=transaction.transaction_date
-    )
-
-    db.add(new_transaction)
-    db.commit()
-    db.refresh(new_transaction)
+    new_transaction = transaction_service.create_transaction(transaction, db)
 
     return new_transaction
 
 @router.get("/", response_model=list[TransactionResponse])
-def get_transaction(
+def get_transactions(
     db: Session = Depends(get_db)
 ):
-    transactions = db.query(Transaction).all()
-    return transactions
+    transaction = transaction_service.get_transactions(db)
+    return transaction
 
 @router.get("/{transaction_id}", response_model=TransactionResponse)
-def get_transactions(
+def get_transaction(
     transaction_id: int,
     db: Session = Depends(get_db)
 ):
-    transaction = db.query(Transaction).filter(
-        Transaction.id == transaction_id
-    ).first()
+    transaction = transaction_service.get_transaction(transaction_id, db)
 
     if transaction is None:
         raise HTTPException(
-            status_code=404,
-            detail="Transaction not found"
-        )
-
+                        status_code=404,
+                        detail="Transaction not found"
+                    )
     return transaction
 
 @router.put("/{transaction_id}", response_model=TransactionResponse)
@@ -63,25 +50,13 @@ def update_transaction(
     updated_data: TransactionCreate,
     db: Session = Depends(get_db)
 ):
-    transaction = db.query(Transaction).filter(
-        Transaction.id == transaction_id
-    ).first()
+    transaction = transaction_service.update_transaction(transaction_id, updated_data, db)
 
     if transaction is None:
         raise HTTPException(
-            status_code=404,
-            detail="Transaction not found"
-        )
-
-    transaction.title = updated_data.title
-    transaction.amount = updated_data.amount
-    transaction.transaction_type = updated_data.transaction_type
-    transaction.category = updated_data.category
-    transaction.transaction_date = updated_data.transaction_date
-
-    db.commit()
-    db.refresh(transaction)
-
+                        status_code=404,
+                        detail="Transaction not found"
+                    )
     return transaction
 
 @router.delete("/{transaction_id}")
@@ -89,19 +64,14 @@ def delete_transaction(
     transaction_id: int,
     db: Session = Depends(get_db)
 ):
-    transaction = db.query(Transaction).filter(
-        Transaction.id == transaction_id
-    ).first()
+    successful_delete = transaction_service.delete_transaction(transaction_id, db)
 
-    if transaction is None:
+    if successful_delete == False:
         raise HTTPException(
-            status_code=404,
-            detail="Transaction not found"
-        )
-
-    db.delete(transaction)
-    db.commit()
-
-    return {
-        "message": "Transaction deleted successfully"
-    }
+                        status_code=404,
+                        detail="Transaction not found"
+                    )
+    else:
+        return {
+            "message": "Transaction has been successfully deleted"
+        }
